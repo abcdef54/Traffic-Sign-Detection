@@ -26,6 +26,8 @@ class TensorRTSliceModel:
         self.imgsz = 1280 
         self.slice_imgsz = 640
         
+        if slice_interval < 1:
+            raise ValueError("slice_interval must be a positive integer")
         self.slice_inference = slice_inference
         self.slice_interval = slice_interval
         

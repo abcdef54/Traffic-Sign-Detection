@@ -1,4 +1,3 @@
-from cv2.gapi.ot import ObjectTrackerParams
 import time
 from collections import defaultdict
 

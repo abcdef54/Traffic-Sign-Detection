@@ -3,7 +3,7 @@
 
 INPUT="test_videos/fix_2mins.mp4"
 MODEL_ENGINE="models/signs/best_dynamic.engine"
-MODEL_PYTORCH="models/signs/best.pt"
+MODEL_PYTORCH="models/signs/best_dynamic.pt"
 OUTPUT="test_videos/output.mp4"
 
 FLAGS="--save --verbose"
@@ -36,7 +36,7 @@ echo "1) Local Video File (outputs_vids/fix_2mins.mp4)"
 echo "2) Live Webcam (Device 0)"
 read -p "Enter choice [1-2]: " choice
 
-if [ "$choice$"  == "1" ]; then
+if [ "$choice"  == "1" ]; then
     echo "Select model format"
     echo "1) .engine (NVIDIA TensorRT)"
     echo "2) .pt (Pytorch)"
@@ -44,10 +44,10 @@ if [ "$choice$"  == "1" ]; then
 
     if [ "$model_choice" == "1" ]; then
         MODEL_PATH="$MODEL_ENGINE"
-        MODEL_FLAG="--engine"
+        MODEL_FLAG="--model engine"
     else
         MODEL_PATH="$MODEL_PYTORCH"
-        MODEL_FLAG="--pt"
+        MODEL_FLAG="--model pt"
     fi
 
     echo "Perform slice inference (y/n)"
@@ -72,7 +72,7 @@ if [ "$choice$"  == "1" ]; then
       -v $(pwd)/outputs_vids:/app/outputs_vids \
       traffic-sign-detection --input $INPUT --output $OUTPUT $FLAGS $MODEL_FLAG
 
-elif [ "$choice$" == "2" ]; then
+elif [ "$choice" == "2" ]; then
     echo "Select model format"
     echo "1) .engine (NVIDIA TensorRT)"
     echo "2) .pt (Pytorch)"
@@ -80,10 +80,10 @@ elif [ "$choice$" == "2" ]; then
 
     if [ "$model_choice" == "1" ]; then
         MODEL_PATH="$MODEL_ENGINE"
-        MODEL_FLAG="--engine"
+        MODEL_FLAG="--model engine"
     else
         MODEL_PATH="$MODEL_PYTORCH"
-        MODEL_FLAG="--pt"
+        MODEL_FLAG="--model pt"
     fi
 
     echo "Perform slice inference (y/n)"

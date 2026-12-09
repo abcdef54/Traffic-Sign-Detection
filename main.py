@@ -9,8 +9,8 @@ from src import PredictionStabilizer, MultithreadVideoCapture, TensorRTSliceMode
 
 # These are the defaults if you run without arguments
 DEFAULT_SIGN_MODEL = "models/signs/best_dynamic.engine"
-DEFAULT_ONNX = "models/signs/best.onnx"
-DEFAULT_PT = "models/signs/best.pt"
+DEFAULT_ONNX = "models/signs/best_dynamic.onnx"
+DEFAULT_PT = "models/signs/best_dynamic.pt"
 DEFAULT_INPUT      = "test_videos/fix_2mins.mp4" # Or set to 0 for webcam
 
 # Class Names Mapping
@@ -137,7 +137,10 @@ def parse_args():
     parser.add_argument("--show", action="store_true", help="Show live window")
     parser.add_argument("--save", action="store_true", help="Save output video")
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.slice_interval < 1:
+        parser.error("--slice-interval must be a positive integer")
+    return args
 
 
 
@@ -242,14 +245,12 @@ def main():
     args = parse_args()
 
     # --- Video Source ---
-    is_webcam = False
     if args.input.isdigit():
         input_source = int(args.input)
         print(f"[INFO] Opening Webcam: {input_source}")
         # Use threaded capture for webcam to reduce latency
         cap = MultithreadVideoCapture(input_source, queue_size=1)
         width, height, fps = cap.width, cap.height, cap.fps
-        is_webcam = True
     else:
         if args.input == 'test':
             args.input = DEFAULT_INPUT
@@ -295,8 +296,7 @@ def main():
     run_inference_loop(args, cap, engine, tracker, stabilizer, out)
 
     # Cleanup
-    if is_webcam: cap.stop()
-    else: cap.release()
+    cap.release()
     if out: out.release()
     cv2.destroyAllWindows()
     print("[INFO] Cleanup Complete.")

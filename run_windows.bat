@@ -4,7 +4,7 @@ setlocal enabledelayedexpansion
 :: --- Global Configurations ---
 set "INPUT=test_videos/fix_2mins.mp4"
 set "MODEL_ENGINE=models/signs/best_dynamic.engine"
-set "MODEL_PYTORCH=models/signs/best.pt"
+set "MODEL_PYTORCH=models/signs/best_dynamic.pt"
 set "OUTPUT=test_videos/output.mp4"
 set "FLAGS=--save --verbose"
 
@@ -50,7 +50,7 @@ if "%choice%"=="1" (
         set "MODEL_FLAG=--model models/signs/best_dynamic.engine"
     ) else (
         set "MODEL_PATH=%MODEL_PYTORCH%"
-        set "MODEL_FLAG=--model models/signs/best.pt"
+        set "MODEL_FLAG=--model models/signs/best_dynamic.pt"
     )
 
     echo.
@@ -89,7 +89,7 @@ if "%choice%"=="1" (
         set "MODEL_FLAG=--model models/signs/best_dynamic.engine"
     ) else (
         set "MODEL_PATH=%MODEL_PYTORCH%"
-        set "MODEL_FLAG=--model models/signs/best.pt"
+        set "MODEL_FLAG=--model models/signs/best_dynamic.pt"
     )
 
     echo.
