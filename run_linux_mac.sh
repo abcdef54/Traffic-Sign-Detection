@@ -3,7 +3,7 @@
 
 INPUT="test_videos/fix_2mins.mp4"
 MODEL_ENGINE="models/signs/best_dynamic.engine"
-MODEL_PYTORCH="models/signs/best.pt"
+MODEL_PYTORCH="models/signs/best_dynamic.pt"
 OUTPUT="test_videos/output.mp4"
 
 FLAGS="--save --verbose"
@@ -32,11 +32,11 @@ echo "========================================================="
 echo "  Traffic Sign Detection - Containerized Execution"
 echo "========================================================="
 echo "Enter your input source:"
-echo "1) Local Video File (outputs_vids/fix_2mins.mp4)"
+echo "1) Local Video File (test_videos/fix_2mins.mp4)"
 echo "2) Live Webcam (Device 0)"
 read -p "Enter choice [1-2]: " choice
 
-if [ "$choice$"  == "1" ]; then
+if [ "$choice"  == "1" ]; then
     echo "Select model format"
     echo "1) .engine (NVIDIA TensorRT)"
     echo "2) .pt (Pytorch)"
@@ -44,10 +44,10 @@ if [ "$choice$"  == "1" ]; then
 
     if [ "$model_choice" == "1" ]; then
         MODEL_PATH="$MODEL_ENGINE"
-        MODEL_FLAG="--engine"
+        MODEL_FLAG="--model engine"
     else
         MODEL_PATH="$MODEL_PYTORCH"
-        MODEL_FLAG="--pt"
+        MODEL_FLAG="--model pt"
     fi
 
     echo "Perform slice inference (y/n)"
@@ -67,12 +67,14 @@ if [ "$choice$"  == "1" ]; then
     echo "[INFO] Using model: $MODEL_PATH"
     echo "[INFO] Running inference..."
 
+    # test_videos must be mounted: *.mp4 is dockerignored, so neither the
+    # input video nor the saved output exists/persists inside the image.
     docker run --gpus all --rm \
-      -v $(pwd)/models:/app/models \
-      -v $(pwd)/outputs_vids:/app/outputs_vids \
-      traffic-sign-detection --input $INPUT --output $OUTPUT $FLAGS $MODEL_FLAG
+      -v "$(pwd)/models:/app/models" \
+      -v "$(pwd)/test_videos:/app/test_videos" \
+      traffic-sign-detection --input "$INPUT" --output "$OUTPUT" $FLAGS $MODEL_FLAG
 
-elif [ "$choice$" == "2" ]; then
+elif [ "$choice" == "2" ]; then
     echo "Select model format"
     echo "1) .engine (NVIDIA TensorRT)"
     echo "2) .pt (Pytorch)"
@@ -80,10 +82,10 @@ elif [ "$choice$" == "2" ]; then
 
     if [ "$model_choice" == "1" ]; then
         MODEL_PATH="$MODEL_ENGINE"
-        MODEL_FLAG="--engine"
+        MODEL_FLAG="--model engine"
     else
         MODEL_PATH="$MODEL_PYTORCH"
-        MODEL_FLAG="--pt"
+        MODEL_FLAG="--model pt"
     fi
 
     echo "Perform slice inference (y/n)"
@@ -97,8 +99,12 @@ elif [ "$choice$" == "2" ]; then
     echo "[INFO] Running inference..."
 
     docker run --gpus all --rm --net=host --ipc=host --device=/dev/video0:/dev/video0 \
-           -e DISPLAY=$DISPLAY \
+           -e DISPLAY="$DISPLAY" \
            -v /tmp/.X11-unix:/tmp/.X11-unix \
-           -v $(pwd)/models:/app/models \
-           traffic-sign-detection --input 0 --output /dev/video0 $FLAGS $MODEL_FLAG
+           -v "$(pwd)/models:/app/models" \
+           -v "$(pwd)/outputs_vids:/app/outputs_vids" \
+           traffic-sign-detection --input 0 --output outputs_vids/output.mp4 $FLAGS --show $MODEL_FLAG
+else
+    echo "[ERROR] Invalid choice: $choice (expected 1 or 2)"
+    exit 1
 fi

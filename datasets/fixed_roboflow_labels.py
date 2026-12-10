@@ -1,3 +1,4 @@
+import argparse
 import os
 import glob
 from tqdm import tqdm
@@ -146,20 +147,20 @@ def convert_dataset(source_folder, output_folder):
 # ==========================================
 # 4. EXECUTE
 # ==========================================
-# ⚠️ UPDATE THESE PATHS TO MATCH YOUR FOLDERS
-# 'roboflow_download/train/labels' -> The folder you just downloaded and extracted
-# 'converted_labels/train'         -> Where you want the fixed files to go
-
-# Example usage for Train and Val
-# Step 1: Fix Train
-# convert_dataset(
-#     source_folder=r"C:/Users/Admin/Downloads/VNTS_new/train/labels", 
-#     output_folder=r"C:/Users/Admin/Downloads/VNTS_fixed/train/labels"
-# )
-
-convert_dataset(
-    source_folder=r"C:/Users/Admin/Downloads/VNTS_new/valid/labels", 
-    output_folder=r"C:/Users/Admin/Downloads/VNTS_fixed/val/labels"
-)
-
-print("\n✅ Conversion Complete. Copy the files from 'VNTS_Roboflow_Fixed' to your main dataset.")
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Remap Roboflow label IDs to master IDs.")
+    parser.add_argument(
+        "--source",
+        default=r"C:/Users/Admin/Downloads/VNTS_new/valid/labels",
+        help="Folder containing Roboflow label .txt files",
+    )
+    parser.add_argument(
+        "--output",
+        default=r"C:/Users/Admin/Downloads/VNTS_fixed/val/labels",
+        help="Folder to write corrected label .txt files",
+    )
+    args = parser.parse_args()
+    if not os.path.isdir(args.source):
+        parser.error(f"source folder not found: {args.source}")
+    convert_dataset(source_folder=args.source, output_folder=args.output)
+    print("\n✅ Conversion Complete.")

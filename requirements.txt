@@ -12,11 +12,18 @@ numpy>=2.2.6         # Math
 supervision>=0.28.0   # Contains ByteTrack & InferenceSlicer
 
 # --- CRITICAL: TensorRT & Export Support ---
-tensorrt>=10.16.1.11;  
+tensorrt>=10.16.1.11; sys_platform != "darwin"
 onnx>=1.21.0        # Required for .pt -> .engine conversion
-onnxruntime-gpu>=1.23.2 # Fallback acceleration
+# Fallback acceleration (no macOS wheels for tensorrt/onnxruntime-gpu)
+onnxruntime-gpu>=1.23.2; sys_platform != "darwin"
 
 # --- Utilities ---
 PyYAML>=6.0.3
 requests>=2.34.2
 tqdm>=4.67.3
+
+# --- Training & Dataset Utilities (train.py, datasets/) ---
+albumentations
+Pillow
+imagehash
+matplotlib

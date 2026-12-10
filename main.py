@@ -1,16 +1,15 @@
 import cv2
+import math
 import time
-import sys
 import argparse
 import supervision as sv
-import os
 
 from src import PredictionStabilizer, MultithreadVideoCapture, TensorRTSliceModel, ThreadedVideoWriter
 
 # These are the defaults if you run without arguments
 DEFAULT_SIGN_MODEL = "models/signs/best_dynamic.engine"
-DEFAULT_ONNX = "models/signs/best.onnx"
-DEFAULT_PT = "models/signs/best.pt"
+DEFAULT_ONNX = "models/signs/best_dynamic.onnx"
+DEFAULT_PT = "models/signs/best_dynamic.pt"
 DEFAULT_INPUT      = "test_videos/fix_2mins.mp4" # Or set to 0 for webcam
 
 # Class Names Mapping
@@ -137,7 +136,16 @@ def parse_args():
     parser.add_argument("--show", action="store_true", help="Show live window")
     parser.add_argument("--save", action="store_true", help="Save output video")
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.slice_interval < 1:
+        parser.error("--slice-interval must be a positive integer")
+    if not 0.0 <= args.overlap < 1.0:
+        parser.error("--overlap must be in [0, 1)")
+    if not 0.0 <= args.conf_detect <= 1.0:
+        parser.error("--conf-detect must be between 0 and 1")
+    if not 0.0 <= args.conf_track <= 1.0:
+        parser.error("--conf-track must be between 0 and 1")
+    return args
 
 
 
@@ -242,14 +250,12 @@ def main():
     args = parse_args()
 
     # --- Video Source ---
-    is_webcam = False
     if args.input.isdigit():
         input_source = int(args.input)
         print(f"[INFO] Opening Webcam: {input_source}")
         # Use threaded capture for webcam to reduce latency
         cap = MultithreadVideoCapture(input_source, queue_size=1)
         width, height, fps = cap.width, cap.height, cap.fps
-        is_webcam = True
     else:
         if args.input == 'test':
             args.input = DEFAULT_INPUT
@@ -258,48 +264,52 @@ def main():
         cap = MultithreadVideoCapture(args.input, queue_size=5, drop_old_frames=False)
         width, height, fps = cap.width, cap.height, cap.fps
 
-    # --- Output ---
+    # Some webcams report fps=0/NaN, which breaks ByteTrack/VideoWriter.
+    if not fps or not math.isfinite(fps) or fps <= 0:
+        print(f"[WARN] Invalid source fps ({fps}); falling back to 30")
+        fps = 30.0
+
     out = None
-    if args.save:
-        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        print(f"[INFO] Saving output to: {args.output}")
-        out = ThreadedVideoWriter(args.output, fourcc, fps, (width, height))
+    try:
+        # --- Output ---
+        if args.save:
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            print(f"[INFO] Saving output to: {args.output}")
+            out = ThreadedVideoWriter(args.output, fourcc, fps, (width, height))
 
-    # --- Model Init ---
-    
-    if args.model == 'pt':
-        args.model = DEFAULT_PT
-    elif args.model == 'onnx':
-        args.model = DEFAULT_ONNX
-    elif args.model == 'engine':
-        args.model = DEFAULT_SIGN_MODEL
+        # --- Model Init ---
+        if args.model == 'pt':
+            args.model = DEFAULT_PT
+        elif args.model == 'onnx':
+            args.model = DEFAULT_ONNX
+        elif args.model == 'engine':
+            args.model = DEFAULT_SIGN_MODEL
 
-    print(f"[INFO] Initializing Model: {args.model}")
-    overlap_ratios = (args.overlap, args.overlap)
+        print(f"[INFO] Initializing Model: {args.model}")
+        overlap_ratios = (args.overlap, args.overlap)
 
-    engine = TensorRTSliceModel(
-        sign_model_path=args.model,
-        ped_model_path=args.ped_model,
-        # class_names=CLASS_NAMES,
-        conf=args.conf_detect,
-        slice_inference=args.slice,
-        slice_interval=args.slice_interval,
-        overlap_ratio=overlap_ratios,
-        dual_core=bool(args.ped_model) ,
-    )
+        engine = TensorRTSliceModel(
+            sign_model_path=args.model,
+            ped_model_path=args.ped_model,
+            conf=args.conf_detect,
+            slice_inference=args.slice,
+            slice_interval=args.slice_interval,
+            overlap_ratio=overlap_ratios,
+            dual_core=bool(args.ped_model),
+        )
 
-    tracker = sv.ByteTrack(track_activation_threshold=args.conf_track, lost_track_buffer=60, frame_rate=fps)
-    stabilizer = PredictionStabilizer(decay=0.5)
+        tracker = sv.ByteTrack(track_activation_threshold=args.conf_track, lost_track_buffer=60, frame_rate=fps)
+        stabilizer = PredictionStabilizer(decay=0.5)
 
-    # --- Single Unified Execution ---
-    run_inference_loop(args, cap, engine, tracker, stabilizer, out)
-
-    # Cleanup
-    if is_webcam: cap.stop()
-    else: cap.release()
-    if out: out.release()
-    cv2.destroyAllWindows()
-    print("[INFO] Cleanup Complete.")
+        # --- Single Unified Execution ---
+        run_inference_loop(args, cap, engine, tracker, stabilizer, out)
+    finally:
+        # Cleanup even if model init / inference raised, otherwise the
+        # capture device and writer thread/file are leaked.
+        cap.release()
+        if out: out.release()
+        cv2.destroyAllWindows()
+        print("[INFO] Cleanup Complete.")
 
 if __name__ == "__main__":
     # # EXAMPLE RUN COMMAND
