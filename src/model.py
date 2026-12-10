@@ -1,7 +1,8 @@
 import numpy as np
 import supervision as sv
 from ultralytics import YOLO
-from typing import Dict, Tuple, Optional
+from pathlib import Path
+from typing import Tuple, Optional
 import os
 
 class TensorRTSliceModel:
@@ -28,6 +29,10 @@ class TensorRTSliceModel:
         
         if slice_interval < 1:
             raise ValueError("slice_interval must be a positive integer")
+        if not 0.0 <= conf <= 1.0:
+            raise ValueError("conf must be between 0 and 1")
+        if len(overlap_ratio) != 2 or not all(0.0 <= r < 1.0 for r in overlap_ratio):
+            raise ValueError("overlap_ratio values must be in [0, 1)")
         self.slice_inference = slice_inference
         self.slice_interval = slice_interval
         
@@ -89,7 +94,7 @@ class TensorRTSliceModel:
     def _load_model(self, path: str) -> YOLO:
         try:
             model = YOLO(path, task='detect', verbose=False)
-            if path.endswith('.engine'):
+            if path.lower().endswith('.engine'):
                 # Force a dummy prediction (warmup) to verify if the TensorRT engine
                 # loads and compiles successfully in this environment.
                 # If there's a serialization version mismatch, it will raise an Exception here,
@@ -99,11 +104,11 @@ class TensorRTSliceModel:
                 model(dummy_img, verbose=False)
             return model
         except Exception as e:
-            if path.endswith('.engine'):
+            if path.lower().endswith('.engine'):
                 print(f"[WARN] Failed to load TensorRT engine at: {path}")
                 print(f"[WARN] Error details: {e}")
                 
-                pt_backup_path = path.replace('.engine', '.pt')
+                pt_backup_path = str(Path(path).with_suffix('.pt'))
                 
                 if os.path.exists(pt_backup_path):
                     print(f"[INFO] Found matching PyTorch backup: {pt_backup_path}")

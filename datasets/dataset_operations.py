@@ -87,15 +87,22 @@ def remove_class(dataset_all_dir, classes: set[int]|int):
             lines = f.readlines()
 
         new_lines = []
+        removed_target = False
         for line in lines:
             parts = line.strip().split()
             if len(parts) < 5:
+                # Preserve malformed/blank lines instead of treating the
+                # file as emptied by class removal (which deleted the
+                # image+label even when no target class was present).
+                new_lines.append(line)
                 continue
-            if int(parts[0]) not in classes:
+            if int(parts[0]) in classes:
+                removed_target = True
+            else:
                 new_lines.append(line)
 
-        if len(new_lines) != len(lines):
-            if len(new_lines) == 0:
+        if removed_target:
+            if not any(line.strip() for line in new_lines):
                 base = os.path.splitext(os.path.basename(label_files))[0]
                 img_removed = False
 
@@ -158,6 +165,8 @@ def flip_only_single_class(
             candidates.append(lbl_file)
         else: print(f"{lbl_path} contains other signs, skipping...")
 
+    if amount < -1:
+        raise ValueError("amount must be -1 (all) or a non-negative integer")
     if amount != -1:
         candidates = candidates[:amount]
 
@@ -201,7 +210,9 @@ def flip_only_single_class(
 
         new_base = f"{base}_flip_{target_class}to{new_class}"
 
-        cv2.imwrite(os.path.join(image_dir, new_base + ".jpg"), img_flipped)
+        if not cv2.imwrite(os.path.join(image_dir, new_base + ".jpg"), img_flipped):
+            print(f"Failed to write flipped image for {lbl_file}, skipping...")
+            continue
         with open(os.path.join(label_dir, new_base + ".txt"), "w") as f:
             f.writelines(new_label_lines)
 
@@ -251,6 +262,10 @@ def merge_class(workdir: str, classes_to_merge: set[int]|int, destination_class:
 def deduplicate_all_vs_all(workdir, backup_dir, similarity_thresh):
     # 1. Setup
     assert os.path.exists(workdir), "Workdir does not exist"
+    workdir_abs = os.path.abspath(workdir)
+    backup_abs = os.path.abspath(backup_dir)
+    if backup_abs == workdir_abs or workdir_abs.startswith(backup_abs + os.sep):
+        raise ValueError("backup_dir must not be the dataset directory or its parent")
     if os.path.exists(backup_dir):
         shutil.rmtree(backup_dir)
 
@@ -383,6 +398,7 @@ def copy_paste_dynamic(workdir: str, target_count: int = 100):
             continue
 
         i = 0
+        misses = 0
         # Loop until we hit target
         while cls_instance_count[cls] < target_count:
             src_lbl = sources[i % len(sources)]
@@ -400,7 +416,12 @@ def copy_paste_dynamic(workdir: str, target_count: int = 100):
 
             if not src_img:
                 i += 1
+                misses += 1
+                if misses >= len(sources):
+                    print(f"   Class {cls}: no source image found, stopping top-up")
+                    break
                 continue
+            misses = 0
 
             # Unique Name: "topup" prefix to distinguish this run
             new_base = f"topup_{cls}_{total_gen}_{base}"
@@ -412,9 +433,13 @@ def copy_paste_dynamic(workdir: str, target_count: int = 100):
             added_count = 0
             with open(src_lbl) as f:
                 for l in f:
-                    if int(l.split()[0]) == cls:
+                    parts = l.split()
+                    if len(parts) == 5 and int(parts[0]) == cls:
                         added_count += 1
-            
+
+            if added_count == 0:
+                print(f"   Class {cls}: source {src_lbl} adds no instances, stopping top-up")
+                break
             cls_instance_count[cls] += added_count
             total_gen += 1
             i += 1
@@ -498,7 +523,7 @@ def load_class_names(data_yaml: str):
 
     names = data.get("names", [])
     if isinstance(names, dict):
-        names = [names[i] for i in range(len(names))]
+        names = [names[k] for k in sorted(names, key=lambda k: int(k))]
     return names
 
 
@@ -524,7 +549,7 @@ def count_classes(label_dir: str):
     return counter, total_label_files, total_labels
 
 
-def main(data_yaml = "VNTS/data.yaml", label_dir = "VNTS/all/labels", show = False):
+def main(data_yaml = "datasets/VNTS/data.yaml", label_dir = "datasets/VNTS/train/labels", show = False):
     if not os.path.exists(label_dir):
         raise FileNotFoundError(f"Label directory not found: {label_dir}")
 

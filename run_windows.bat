@@ -34,7 +34,7 @@ echo  Traffic Sign Detection - Containerized Execution
 echo =========================================================
 echo.
 echo Enter your input source:
-echo 1. Local Video File (outputs_vids/fix_2mins.mp4)
+echo 1. Local Video File (test_videos/fix_2mins.mp4)
 echo 2. Live Webcam (Device 0)
 set /p "choice=Enter choice [1-2]: "
 
@@ -74,7 +74,7 @@ if "%choice%"=="1" (
 
     docker run --gpus all --rm ^
       -v "%cd%/models:/app/models" ^
-      -v "%cd%/outputs_vids:/app/outputs_vids" ^
+      -v "%cd%/test_videos:/app/test_videos" ^
       traffic-sign-detection --input %INPUT% --output %OUTPUT% !FLAGS! !MODEL_FLAG!
 
 ) else if "%choice%"=="2" (
@@ -108,7 +108,10 @@ if "%choice%"=="1" (
     docker run --gpus all --rm --net=host --ipc=host ^
       -e DISPLAY=host.docker.internal:0.0 ^
       -v "%cd%/models:/app/models" ^
-      traffic-sign-detection --input 0 !FLAGS! !MODEL_FLAG! --show
+      -v "%cd%/outputs_vids:/app/outputs_vids" ^
+      traffic-sign-detection --input 0 --output outputs_vids/output.mp4 !FLAGS! !MODEL_FLAG! --show
+) else (
+    echo [ERROR] Invalid choice: %choice% ^(expected 1 or 2^)
 )
 
 pause

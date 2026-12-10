@@ -24,7 +24,7 @@ This system utilizes a highly optimized stack combining state-of-the-art compute
 
 | Component / Library | Version | Purpose & Integration |
 | :--- | :--- | :--- |
-| **[Python](https://www.python.org/)** | `>=3.8` | Primary programming language used to build the pipeline, model runner, stabilization voting logic, and dataset utilities. |
+| **[Python](https://www.python.org/)** | `>=3.10` | Primary programming language used to build the pipeline, model runner, stabilization voting logic, and dataset utilities. |
 | **[Ultralytics YOLO](https://github.com/ultralytics/ultralytics)** | `>=8.3.0` | Core Object Detection framework. Powers the YOLOv11s Custom Traffic Sign model and YOLOv8n Obstacle/Pedestrian model. |
 | **[NVIDIA TensorRT](https://developer.nvidia.com/tensorrt)** | `>=10.0.0` | High-performance deep learning inference optimizer. Converts `.pt` weights to `.engine` for low-latency GPU execution. |
 | **[SAHI](https://github.com/obss/sahi)** | *Concept / Methodology* | **Slicing Aided Hyper Inference**. Slices high-resolution frames into smaller patches, runs inference on each patch, and merges the results to significantly boost detection accuracy on small/far-away objects. *Note: In practice, this project leverages Supervision's `sv.InferenceSlicer` implementation for better integration and compatibility.* |
@@ -164,7 +164,7 @@ All benchmarks were executed sequentially on an **NVIDIA RTX 4090** to measure p
 
 * **GPU:** NVIDIA RTX 30/40 Series recommended (Tested on RTX 4050 & 3060).
 * **Drivers:** CUDA 11.8 or 12.x installed.
-* **Python:** 3.8+.
+* **Python:** 3.10+.
 
 ### Setup
 
@@ -193,22 +193,22 @@ All benchmarks were executed sequentially on an **NVIDIA RTX 4090** to measure p
 Traffic-Sign-Detection/
 │
 ├── datasets/                   # Training Data
-│   └── VietNamSigns/           # Vietnamese Traffic Sign Dataset
+│   └── VNTS/                   # Vietnamese Traffic Sign Dataset
 │       ├── data.yaml
 │       ├── train/
 │       └── val/
 │
 ├── models/                     # Model Weights
-│   ├── pedestrians/            # YOLOv8n (COCO) for obstacles
+│   ├── peds/                   # YOLOv8n (COCO) for obstacles
 │   └── signs/                  # YOLOv11s (Custom) for signs
-│       └── best.engine         # TensorRT Optimized Weight
+│       └── best_dynamic.engine # TensorRT Optimized Weight
 │
 ├── src/                        # Core Logic Modules
 │   ├── __init__.py
 │   ├── model.py                # TensorRTSliceModel (Slicing & Dual-Core Logic)
 │   ├── video_reader.py         # Multithreaded Video Capture
 │   ├── voting.py               # PredictionStabilizer (Label Smoothing)
-│   └── distance.py             # (Placeholder) Distance Estimation
+│   └── video_writer.py         # Threaded Video Writer
 │
 ├── runs/                       # Training/Inference Outputs
 │
@@ -297,13 +297,13 @@ Command-line parameters can be configured to adjust the performance and threshol
 
 | Argument | Default | Description |
 | --- | --- | --- |
-| `--input` | `"0"` | Path to video file or webcam device ID (`0`, `1`). |
-| `--model` | *Required* | Path to the custom traffic sign detector weights (`.pt` or `.engine`). |
-| `--ped-model` | `""` | Path to general obstacle detector weights. If omitted, the dual-model pipeline is disabled. |
+| `--input` | `"test_videos/fix_2mins.mp4"` | Path to video file or webcam device ID (`0`, `1`). |
+| `--model` | `"models/signs/best_dynamic.engine"` | Path to the custom traffic sign detector weights (`.pt`, `.onnx` or `.engine`), or `pt`/`onnx`/`engine` shortcut. |
+| `--ped-model` | *(omitted)* | Path to general obstacle detector weights. If omitted, the dual-model pipeline is disabled. |
 | `--no-slice` | `False` | Disables SAHI-style frame slicing (forces standard full-frame inference). |
 | `--slice-interval` | `5` | Specifies frame interval `N` for sliced inference to manage throughput. |
-| `--conf-detect` | `0.2` | Confidence threshold for object detection. |
-| `--conf-track` | `0.55` | Tracking confidence threshold for maintaining detections. |
+| `--conf-detect` | `0.1` | Confidence threshold for object detection. |
+| `--conf-track` | `0.5` | Tracking confidence threshold for maintaining detections. |
 | `--verbose` | `False` | Enables printing detailed performance statistics to the console. |
 
 

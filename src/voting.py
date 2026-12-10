@@ -18,7 +18,7 @@ class PredictionStabilizer:
         
         self.next_cleanup_check = time.time() + expiry_time 
 
-    def vote(self, object_id, new_class_name, conf: float) -> str:
+    def vote(self, object_id, new_class_name, conf: float) -> tuple[str, float]:
         current_time = time.time()
 
 
@@ -51,6 +51,7 @@ class PredictionStabilizer:
 
             if elapsed > self.expiry_time:
                 self.scores[object_id].clear()
+                self.contradiction_counts[object_id] = 0
             elif elapsed > 0:
                 time_decay = self.decay ** elapsed
                 for cls in self.scores[object_id]:
@@ -87,5 +88,6 @@ class PredictionStabilizer:
         if stale_ids:
             # print(f"[Stabilizer] Cleaning up {len(stale_ids)} stale objects...")
             for oid in stale_ids:
-                del self.scores[oid]
-                del self.last_seen[oid]
+                self.scores.pop(oid, None)
+                self.last_seen.pop(oid, None)
+                self.contradiction_counts.pop(oid, None)

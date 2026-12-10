@@ -23,7 +23,11 @@ class DatasetTransaction:
         print(f"🔄 [Transaction] Started. Sandbox: {self.temp_dir.name}")
         print(f"⏳ [Transaction] Copying data (this may take time)...")
         
-        self._copy_dir(self.target_dir, self.temp_dir)
+        try:
+            self._copy_dir(self.target_dir, self.temp_dir)
+        except Exception:
+            self._force_remove(self.temp_dir)
+            raise
         return str(self.temp_dir)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
@@ -43,6 +47,11 @@ class DatasetTransaction:
         
         try:
             self.backup_dir = self.target_dir.with_name(f"{self.target_dir.name}_backup_{int(time.time())}")
+            suffix = 1
+            while self.backup_dir.exists():
+                self.backup_dir = self.target_dir.with_name(
+                    f"{self.target_dir.name}_backup_{int(time.time())}_{suffix}")
+                suffix += 1
 
             # --- STEP 1: Rename Original -> Backup (With Retry) ---
             # This is where your code was failing
@@ -73,10 +82,13 @@ class DatasetTransaction:
 
     def _robust_rename(self, src, dst, retries=5, delay=1.0):
         """Attempts to rename with retries to handle Windows file locking."""
+        if not src.exists():
+            # Silently skipping a missing sandbox/backup here would let
+            # the commit delete the only remaining copy of the dataset.
+            raise FileNotFoundError(f"Cannot rename missing path: {src}")
         for i in range(retries):
             try:
-                if src.exists():
-                    src.rename(dst)
+                src.rename(dst)
                 return
             except PermissionError:
                 if i < retries - 1:

@@ -41,10 +41,10 @@ ultralytics.data.augment.Albumentations = CustomAlbumentations
 
 
 if __name__ == '__main__':
-    model = YOLO("models/signs/yolo11s.pt", task="detect") 
+    model = YOLO("models/signs/untouch/yolo11s.pt", task="detect") 
 
     model.train(
-        data="data.yaml",
+        data="datasets/VNTS/data.yaml",
         epochs=80,
         patience=20,
 
